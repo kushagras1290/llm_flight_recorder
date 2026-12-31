@@ -12,9 +12,11 @@ It needs Ruby 3.2, Rails 8.1 and RubyLLM 2.3 or later (below 3.0).
 
 ## Install
 
+The gem is not on RubyGems yet, so install it from GitHub:
+
 ```ruby
 # Gemfile
-gem "llm_flight_recorder"
+gem "llm_flight_recorder", github: "kushagras1290/llm_flight_recorder"
 ```
 
 ```bash

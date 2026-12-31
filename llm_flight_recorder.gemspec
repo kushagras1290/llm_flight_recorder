@@ -9,6 +9,7 @@ Gem::Specification.new do |spec|
   spec.summary = "Record RubyLLM calls, replay them on other models, and turn bad responses into tests."
   spec.description = "A mountable Rails engine that records RubyLLM chat calls and tool runs, replays them on " \
                      "other models with stubbed tools, and exports bad responses as RubyLLM evaluation cases."
+  spec.homepage = "https://github.com/kushagras1290/llm_flight_recorder"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.2"
 
