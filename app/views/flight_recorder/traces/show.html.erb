@@ -1,0 +1,48 @@
+<% content_for :title, "Trace" %>
+<nav class="crumbs" aria-label="Breadcrumb"><%= link_to "Traces", traces_path %></nav>
+<h1>Trace</h1>
+<p class="uid"><%= @timeline.trace_uid %></p>
+
+<ol class="timeline">
+  <% @timeline.entries.each do |entry| %>
+    <% if entry.record.is_a?(FlightRecorder::Call) %>
+      <% call = entry.record %>
+      <li class="entry">
+        <% if call.prompt %>
+          <div class="prompt">
+            <span class="role">User</span>
+            <pre class="text"><%= call.prompt %></pre>
+          </div>
+        <% end %>
+        <article class="<%= class_names("call", failed: call.failed?) %>">
+          <header>
+            <%= link_to call.model, call_path(call), class: "strong" %>
+            <% if call.agent_name %><span><%= call.agent_name %></span><% end %>
+            <span class="meta">
+              <%= count_text(call.input_tokens) %> in, <%= count_text(call.output_tokens) %> out
+              · <%= cost_text(call.cost) %> · <%= duration_text(call.duration_ms) %>
+            </span>
+          </header>
+          <%= timeline_bar(call, @timeline) %>
+          <% if call.failed? %>
+            <p class="error"><strong><%= call.error_class %></strong> <%= call.error_message %></p>
+          <% elsif call.output.present? %>
+            <pre class="text"><%= readable(call.output) %></pre>
+          <% end %>
+          <% entry.tool_runs.each do |run| %>
+            <%= render "flight_recorder/traces/tool_run", run:, timeline: @timeline %>
+          <% end %>
+        </article>
+      </li>
+    <% else %>
+      <li class="entry"><%= render "flight_recorder/traces/tool_run", run: entry.record, timeline: @timeline %></li>
+    <% end %>
+  <% end %>
+</ol>
+
+<% if @timeline.previous_offset || @timeline.next_offset %>
+  <nav class="pages" aria-label="Pages">
+    <% if @timeline.previous_offset %><%= link_to "Earlier calls", trace_path(@timeline.trace_uid, offset: @timeline.previous_offset) %><% end %>
+    <% if @timeline.next_offset %><%= link_to "Later calls", trace_path(@timeline.trace_uid, offset: @timeline.next_offset) %><% end %>
+  </nav>
+<% end %>

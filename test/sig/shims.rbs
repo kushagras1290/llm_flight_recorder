@@ -1,0 +1,20 @@
+# Just enough of the libraries this gem builds on to validate its signatures.
+module RubyLLM
+  class Tool
+  end
+end
+
+module Rails
+  class Engine
+  end
+end
+
+module ActiveRecord
+  class Base
+  end
+end
+
+module ActiveJob
+  class Base
+  end
+end

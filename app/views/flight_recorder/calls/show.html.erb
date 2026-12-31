@@ -1,0 +1,112 @@
+<% content_for :title, "Call" %>
+<nav class="crumbs" aria-label="Breadcrumb">
+  <%= link_to "Traces", traces_path %> / <%= link_to "Trace", trace_path(@call.trace_uid) %>
+</nav>
+<h1>Call to <%= @call.model %></h1>
+
+<div class="columns">
+  <div>
+    <section aria-labelledby="messages">
+      <h2 id="messages">Messages</h2>
+      <% @call.input_messages.each do |message| %>
+        <%= render "flight_recorder/calls/message", message: %>
+      <% end %>
+    </section>
+
+    <section aria-labelledby="response">
+      <h2 id="response">Response</h2>
+      <% if @call.failed? %>
+        <p class="error"><strong><%= @call.error_class %></strong> <%= @call.error_message %></p>
+      <% elsif @call.response %>
+        <%= render "flight_recorder/calls/message", message: @call.response %>
+      <% end %>
+    </section>
+
+    <% if @call.tool_definitions.any? %>
+      <section aria-labelledby="tools">
+        <h2 id="tools">Tools offered</h2>
+        <% @call.tool_definitions.each do |definition| %>
+          <details>
+            <summary><%= definition["name"] %></summary>
+            <p><%= definition["description"] %></p>
+            <pre class="code"><%= json_text(definition["parameters"]) %></pre>
+          </details>
+        <% end %>
+      </section>
+    <% end %>
+
+    <% if @call.schema %>
+      <section aria-labelledby="schema">
+        <h2 id="schema">Output schema</h2>
+        <pre class="code"><%= json_text(@call.schema) %></pre>
+      </section>
+    <% end %>
+  </div>
+
+  <aside>
+    <section aria-labelledby="facts">
+      <h2 id="facts">Details</h2>
+      <dl>
+        <dt>Started</dt><dd><%= time_text(@call.started_at) %></dd>
+        <dt>Agent</dt><dd><%= @call.agent_name || "None" %></dd>
+        <dt>Provider</dt><dd><%= @call.provider %></dd>
+        <dt>Temperature</dt><dd><%= @call.temperature || "Default" %></dd>
+        <dt>Streaming</dt><dd><%= @call.streaming ? "Yes" : "No" %></dd>
+        <dt>Input tokens</dt><dd><%= count_text(@call.input_tokens) %></dd>
+        <dt>Output tokens</dt><dd><%= count_text(@call.output_tokens) %></dd>
+        <dt>Cost</dt><dd><%= cost_text(@call.cost) %></dd>
+        <dt>Duration</dt><dd><%= duration_text(@call.duration_ms) %></dd>
+      </dl>
+    </section>
+
+    <section aria-labelledby="replay">
+      <h2 id="replay">Replay on another model</h2>
+      <% reason = replay_unavailable_reason(@call) %>
+      <%= form_with url: call_replays_path(@call) do |form| %>
+        <% if reason %>
+          <p id="replay-reason"><%= reason %></p>
+          <button type="submit" disabled aria-describedby="replay-reason">Replay</button>
+        <% else %>
+          <div class="field">
+            <%= form.label :model, "Model" %>
+            <%= form.select :model, FlightRecorder.config.replay_models %>
+          </div>
+          <%= form.button "Replay", type: :submit, name: nil %>
+          <p class="hint">This calls the real model and costs money. No tool runs; results come from the recording.</p>
+        <% end %>
+      <% end %>
+      <% replays = @call.replays.order(id: :desc).limit(10) %>
+      <% if replays.any? %>
+        <h3>Past replays</h3>
+        <ul class="plain">
+          <% replays.each do |replay| %>
+            <li><%= link_to replay.model, replay_path(replay) %> <%= replay_status_text(replay) %></li>
+          <% end %>
+        </ul>
+      <% end %>
+    </section>
+
+    <section aria-labelledby="case">
+      <h2 id="case">Save as a test</h2>
+      <% if @call.replay_blocker %>
+        <p><%= @call.replay_blocker %></p>
+      <% else %>
+        <%= form_with url: case_call_path(@call) do |form| %>
+          <div class="field">
+            <%= form.label :name, "Case name" %>
+            <%= form.text_field :name, required: true, value: text_value(:name), autocomplete: "off" %>
+          </div>
+          <div class="field">
+            <%= form.label :expected_output, "What a correct answer says" %>
+            <%= form.text_area :expected_output, required: true, rows: 3, value: text_value(:expected_output) %>
+          </div>
+          <%= form.button "Download YAML", type: :submit, name: nil %>
+          <p class="hint">
+            The file holds recorded text, so review it before you commit it.
+            <% unless @call.prompt %>This call came after a tool result. To test the whole turn, export the turn’s first call.<% end %>
+          </p>
+        <% end %>
+      <% end %>
+    </section>
+  </aside>
+</div>

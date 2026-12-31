@@ -1,0 +1,22 @@
+<section class="<%= class_names("tool", failed: run.failed?) %>">
+  <header>
+    <span class="strong"><%= run.name %></span>
+    <span class="meta">tool · <%= duration_text(run.duration_ms) %></span>
+  </header>
+  <%= timeline_bar(run, timeline) %>
+  <div class="pair">
+    <div>
+      <h3>Arguments</h3>
+      <pre class="code"><%= json_text(run.arguments) %></pre>
+    </div>
+    <div>
+      <% if run.failed? %>
+        <h3>Error</h3>
+        <p class="error"><strong><%= run.error_class %></strong> <%= run.error_message %></p>
+      <% else %>
+        <h3>Result</h3>
+        <pre class="code"><%= readable(run.result.to_s) %></pre>
+      <% end %>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title><%= content_for?(:title) ? "#{content_for(:title)} · Flight Recorder" : "Flight Recorder" %></title>
+    <meta name="csp-nonce" content="<%= style_nonce %>">
+    <%= csrf_meta_tags %>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="<%= versioned_asset("flight_recorder.css") %>">
+    <script type="module" src="<%= versioned_asset("turbo.js") %>"></script>
+    <script type="module" src="<%= versioned_asset("flight_recorder.js") %>"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <%= link_to "Flight Recorder", traces_path, class: "brand" %>
+      <% unless FlightRecorder.config.enabled %><span class="badge">Capture is off</span><% end %>
+    </header>
+    <main id="main">
+      <% if @alert %><p class="alert" role="alert"><%= @alert %></p><% end %>
+      <%= yield %>
+    </main>
+  </body>
+</html>

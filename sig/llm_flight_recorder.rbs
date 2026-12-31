@@ -1,0 +1,200 @@
+module FlightRecorder
+  VERSION: String
+  REPLAY_WORKFLOW: String
+  CASE_WORKFLOW: String
+  OWN_WORKFLOWS: Array[String]
+
+  type json = nil | bool | Integer | Float | String | Array[json] | Hash[String, json]
+  type test_case = Hash[String, json]
+  type divergence = Hash[String, json]
+  type event_payload = Hash[Symbol, untyped]
+
+  def self.config: () -> Configuration
+  def self.configure: () { (Configuration) -> void } -> void
+  def self.reset_config!: () -> Configuration
+
+  class Error < StandardError
+  end
+
+  class ConfigurationError < Error
+  end
+
+  class RedactorError < Error
+  end
+
+  class NonReplayableError < Error
+  end
+
+  class ExportError < Error
+  end
+
+  class DivergenceError < Error
+    attr_reader divergence: divergence
+
+    def initialize: (divergence divergence) -> void
+  end
+
+  class Configuration
+    DEFAULT_REDACT_KEYS: Array[String]
+    DEFAULT_MAX_CONTENT_BYTES: Integer
+    DEFAULT_REPLAY_MAX_ROUNDS: Integer
+    DEFAULT_REPLAYS_PER_MINUTE: Integer
+
+    attr_accessor enabled: bool
+    attr_accessor sample_rate: Numeric
+    attr_accessor max_content_bytes: Integer
+    attr_accessor redact_keys: Array[String | Symbol]
+    attr_accessor redactor: (^(String) -> String)?
+    attr_accessor queue_name: String | Symbol
+    attr_accessor retention: untyped
+    attr_accessor authenticate: (^(untyped request) -> untyped)?
+    attr_accessor replay_models: Array[String]
+    attr_accessor replay_max_rounds: Integer
+    attr_accessor replays_per_minute: Integer
+
+    def initialize: () -> void
+    def validate!: () -> self
+  end
+
+  class Sanitizer
+    REDACTED: String
+
+    def self.clean: (untyped value) -> String
+    def initialize: (?Configuration config) -> void
+    def incomplete?: () -> bool
+    def call: (json value) -> json
+  end
+
+  module TraceIdentity
+    def self?.for: (event_payload payload) -> String
+  end
+
+  class Snapshot
+    TIME_PRECISION: Integer
+
+    def self.call: (event_payload payload, started_at: Time, finished_at: Time) -> Hash[String, json]
+    def self.tool_run: (event_payload payload, started_at: Time, finished_at: Time) -> Hash[String, json]
+    def self.plain: (untyped value) -> json
+    def self.arguments: (Hash[untyped, untyped]? value, Sanitizer sanitizer) -> json
+    def initialize: (event_payload payload, started_at: Time, finished_at: Time) -> void
+    def call_attributes: () -> Hash[String, json]
+    def tool_run_attributes: () -> Hash[String, json]
+  end
+
+  class Subscriber
+    SAMPLE_BUCKETS: Integer
+    CAPTURE_ERRORS: Array[singleton(Exception)]
+
+    def self.install: () -> void
+    def self.uninstall: () -> void
+    def chat: (event_payload payload, Time started_at, Time finished_at) -> void
+    def tool_call: (event_payload payload, Time started_at, Time finished_at) -> void
+  end
+
+  class Tape
+    interface _Row
+      def []: (String name) -> untyped
+    end
+
+    attr_reader divergence: divergence?
+
+    def initialize: (Array[_Row] rows) -> void
+    def play: (String | Symbol name, Hash[untyped, untyped] arguments) -> String?
+  end
+
+  class StubTool < RubyLLM::Tool
+    DIVERGED: String
+
+    attr_reader name: String
+    attr_reader namespace: String?
+    attr_reader description: String?
+    attr_reader parameters_schema: untyped
+
+    def initialize: (tape: Tape, name: String, description: String?, parameters_schema: untyped, ?namespace: String?) -> void
+    def execute: (**untyped arguments) -> untyped
+  end
+
+  class TapeChat
+    def initialize: (untyped chat, Tape tape) -> void
+    def install: (Array[StubTool] stubs) -> self
+    def add_messages: (Array[Hash[String, json]] messages) -> self
+    def complete: (workflow: String, id: String) -> untyped
+  end
+
+  class ReplayRunner
+    USAGE_EVENT: String
+
+    def self.call: (Replay replay) -> Replay
+    def initialize: (Replay replay) -> void
+    def call: () -> Replay
+  end
+
+  class CaseExporter
+    DOCUMENT_START: String
+
+    def self.call: (Call call, name: String?, expected_output: String?) -> test_case
+    def self.to_yaml: (*test_case cases) -> String
+    def self.append: (String | Pathname path, test_case test_case) -> Pathname
+  end
+
+  class CaseRunner
+    def self.call: [T] (T agent, Hash[untyped, untyped] input) -> T
+  end
+
+  module RateLimitStore
+    def self?.increment: (String name, ?Integer amount, **untyped options) -> Numeric
+    def self?.clear: () -> void
+  end
+
+  class Engine < Rails::Engine
+  end
+
+  class ApplicationRecord < ActiveRecord::Base
+  end
+
+  class Call < ApplicationRecord
+    def to_param: () -> String
+    def failed?: () -> bool
+    def tape_runs: () -> Array[ToolRun]
+    def replay_blocker: () -> String?
+    def turn_calls: () -> Array[Call]
+    def answers?: (Array[String] ids) -> bool
+    def prompt: () -> String?
+    def output: () -> String?
+  end
+
+  class ToolRun < ApplicationRecord
+    def failed?: () -> bool
+  end
+
+  class Replay < ApplicationRecord
+    STATUSES: Array[String]
+    PENDING_STATUSES: Array[String]
+    STALLED_AFTER: untyped
+
+    def to_param: () -> String
+    def claim: () -> bool
+    def pending?: () -> bool
+    def stalled?: () -> bool
+  end
+
+  class ApplicationJob < ActiveJob::Base
+  end
+
+  class PersistJob < ApplicationJob
+    MAX_ATTEMPTS: Integer
+    MODELS: Array[String]
+
+    def perform: (String model_name, Hash[String, json] attributes) -> void
+  end
+
+  class ReplayJob < ApplicationJob
+    def perform: (Replay replay) -> void
+  end
+
+  class PruneJob < ApplicationJob
+    BATCH_SIZE: Integer
+
+    def perform: () -> void
+  end
+end

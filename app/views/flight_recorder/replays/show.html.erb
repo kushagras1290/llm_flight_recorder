@@ -1,0 +1,59 @@
+<% content_for :title, "Replay" %>
+<nav class="crumbs" aria-label="Breadcrumb">
+  <%= link_to "Traces", traces_path %> / <%= link_to "Trace", trace_path(@replay.call.trace_uid) %> / <%= link_to "Call", call_path(@replay.call) %>
+</nav>
+<h1>Replay on <%= @replay.model %></h1>
+
+<turbo-frame id="replay" target="_top">
+  <% polling = @replay.pending? && !@replay.stalled? %>
+  <%= tag.p class: class_names("status", "is-#{@replay.status}"), role: "status",
+            data: { poll: (replay_path(@replay) if polling) } do %>
+    <strong><%= replay_status_text(@replay) %></strong>
+    <% if @replay.stalled? %>
+      The worker probably stopped. Start a new replay from the call.
+    <% elsif polling %>
+      This page updates by itself.
+    <% elsif @replay.status == "diverged" %>
+      The model chose an action the recording does not contain.
+    <% end %>
+  <% end %>
+  <% if polling %><noscript><%= link_to "Refresh", replay_path(@replay) %></noscript><% end %>
+
+  <% if @replay.divergence %>
+    <section class="tool">
+      <header><span class="strong"><%= @replay.divergence["name"] %></span> <span class="meta">not in the recording</span></header>
+      <h3>Arguments</h3>
+      <pre class="code"><%= json_text(@replay.divergence["arguments"]) %></pre>
+    </section>
+  <% end %>
+
+  <% if @replay.error_class %>
+    <p class="error"><strong><%= @replay.error_class %></strong> <%= @replay.error_message %></p>
+  <% end %>
+
+  <% recorded, replayed = @comparison.recorded, @comparison.replayed %>
+  <div class="scroll">
+    <table class="compare">
+      <thead>
+        <tr><td></td><th scope="col">Recorded: <%= recorded.model %></th><th scope="col">Replay: <%= replayed.model %></th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Output</th>
+          <td><pre class="text"><%= recorded.output.present? ? readable(recorded.output) : "No text" %></pre></td>
+          <td><pre class="text"><%= replayed.output.present? ? readable(replayed.output) : "No text" %></pre></td>
+        </tr>
+        <% unless polling %>
+          <tr><th scope="row">Input tokens</th><td><%= count_text(recorded.input_tokens) %></td><td><%= count_text(replayed.input_tokens) %></td></tr>
+          <tr><th scope="row">Output tokens</th><td><%= count_text(recorded.output_tokens) %></td><td><%= count_text(replayed.output_tokens) %></td></tr>
+          <tr><th scope="row">Cost</th><td><%= cost_text(recorded.cost) %></td><td><%= cost_text(replayed.cost) %></td></tr>
+          <tr><th scope="row">Model time</th><td><%= duration_text(recorded.duration_ms) %></td><td><%= duration_text(replayed.duration_ms) %></td></tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <p class="hint">
+    The recorded side adds up <%= pluralize(recorded.calls_count, "call") %> from the same point, without tool time.
+    The replay saw redacted text, so an answer that needed a masked value will differ. One replay is a sample, not proof.
+  </p>
+</turbo-frame>

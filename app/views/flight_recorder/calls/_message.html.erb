@@ -1,0 +1,13 @@
+<div class="message <%= "from-#{message["role"].parameterize}" %>">
+  <span class="role"><%= message["role"].capitalize %></span>
+  <% if message["content"].present? %>
+    <pre class="text"><%= readable(message["content"]) %></pre>
+  <% end %>
+  <% message["tool_calls"]&.each do |tool_call| %>
+    <p>Calls <strong><%= tool_call["name"] %></strong></p>
+    <pre class="code"><%= json_text(tool_call["arguments"]) %></pre>
+  <% end %>
+  <% if message["attachments"] %>
+    <p class="hint"><%= pluralize(message["attachments"], "attachment") %>, not recorded</p>
+  <% end %>
+</div>

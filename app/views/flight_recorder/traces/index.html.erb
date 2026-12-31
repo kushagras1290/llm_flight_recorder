@@ -1,0 +1,75 @@
+<% content_for :title, "Traces" %>
+<h1>Traces</h1>
+
+<%= form_with url: traces_path, method: :get, class: "filters" do |form| %>
+  <div class="field">
+    <%= form.label :agent, "Agent" %>
+    <%= form.text_field :agent, value: @traces.agent, list: "agents", autocomplete: "off" %>
+    <datalist id="agents"><%= options_for_select(@traces.suggestions("agent_name")) %></datalist>
+  </div>
+  <div class="field">
+    <%= form.label :model, "Model" %>
+    <%= form.text_field :model, value: @traces.model, list: "models", autocomplete: "off" %>
+    <datalist id="models"><%= options_for_select(@traces.suggestions("model")) %></datalist>
+  </div>
+  <div class="field">
+    <%= form.label :from, "From" %>
+    <%= form.date_field :from, value: @traces.from %>
+  </div>
+  <div class="field">
+    <%= form.label :to, "To" %>
+    <%= form.date_field :to, value: @traces.to %>
+  </div>
+  <div class="check">
+    <%= form.check_box :errors, { checked: @traces.errors_only, include_hidden: false }, "1" %>
+    <%= form.label :errors, "Errors only" %>
+  </div>
+  <%= form.button "Filter", type: :submit, name: nil %>
+  <% if @traces.filtered? %><%= link_to "Clear", traces_path %><% end %>
+<% end %>
+
+<% if @traces.rows.any? %>
+  <div class="scroll">
+    <table class="list">
+      <thead>
+        <tr>
+          <th scope="col">Last call</th>
+          <th scope="col">Latest response</th>
+          <th scope="col">Agent</th>
+          <th scope="col">Model</th>
+          <th scope="col" class="number">Calls</th>
+          <th scope="col" class="number">Cost</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @traces.rows.each do |row| %>
+          <tr>
+            <td class="nowrap"><%= time_text(row.latest.started_at) %></td>
+            <td class="wide">
+              <%= link_to snippet(row.latest.output).presence || row.latest.error_class || "Tool call, no text", trace_path(row.latest.trace_uid) %>
+              <% if row.failed %><span class="badge bad">Error</span><% end %>
+              <div class="uid"><%= row.latest.trace_uid %></div>
+            </td>
+            <td><%= row.latest.agent_name || "None" %></td>
+            <td class="nowrap"><%= row.latest.model %></td>
+            <td class="number"><%= row.calls_count %></td>
+            <td class="number nowrap"><%= trace_cost_text(row) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+  <% if @traces.next_cursor %>
+    <nav class="pages" aria-label="Pages">
+      <%= link_to "Older traces", traces_path(agent: @traces.agent, model: @traces.model, from: @traces.from, to: @traces.to,
+                                              errors: ("1" if @traces.errors_only), before: @traces.next_cursor) %>
+    </nav>
+  <% end %>
+<% elsif @traces.filtered? || params[:before] %>
+  <p class="empty">No trace matches these filters. <%= link_to "Show all traces", traces_path %></p>
+<% else %>
+  <div class="empty">
+    <p>No calls recorded yet. Run any RubyLLM chat in your app, then reload this page.</p>
+    <p>If nothing appears, check that a job worker is running on the <code><%= FlightRecorder.config.queue_name %></code> queue.</p>
+  </div>
+<% end %>
